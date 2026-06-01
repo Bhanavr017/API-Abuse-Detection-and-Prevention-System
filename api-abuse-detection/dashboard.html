@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><title>API Shield Monitor</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#080c10;color:#c8d8e8;font-family:'JetBrains Mono',monospace;font-size:13px}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(#1e2d38 1px,transparent 1px),linear-gradient(90deg,#1e2d38 1px,transparent 1px);background-size:40px 40px;opacity:.3;pointer-events:none;z-index:0}
+.wrap{position:relative;z-index:1;max-width:1400px;margin:0 auto;padding:24px}
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:24px;padding-bottom:20px;border-bottom:1px solid #1e2d38}
+h1{font-size:20px;font-weight:800;color:#fff;letter-spacing:-.02em}
+h1 span{color:#00d4ff}
+.sub{font-size:11px;color:#4a6070;margin-top:2px}
+.hright{display:flex;align-items:center;gap:12px}
+.sdot{width:8px;height:8px;border-radius:50%;background:#00ff88;box-shadow:0 0 8px #00ff88;animation:pulse 2s infinite;display:inline-block;margin-right:6px}
+.sdot.off{background:#ff3b5c;box-shadow:0 0 8px #ff3b5c;animation:none}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.badge{padding:5px 12px;border:1px solid #243544;border-radius:20px;font-size:11px;color:#4a6070}
+.rbtn{padding:7px 14px;background:transparent;border:1px solid #243544;border-radius:6px;color:#c8d8e8;font-family:inherit;font-size:11px;cursor:pointer;transition:all .2s}
+.rbtn:hover{border-color:#00d4ff;color:#00d4ff}
+.apibar{display:flex;align-items:center;gap:10px;margin-bottom:20px;padding:12px 16px;background:#0d1318;border:1px solid #1e2d38;border-radius:10px}
+.apibar label{font-size:11px;color:#4a6070;white-space:nowrap}
+.apiin{flex:1;background:#121a21;border:1px solid #243544;border-radius:6px;padding:7px 12px;color:#c8d8e8;font-family:inherit;font-size:12px;outline:none}
+.apiin:focus{border-color:#00d4ff}
+.cbtn{padding:7px 16px;background:rgba(0,212,255,.1);border:1px solid rgba(0,212,255,.3);border-radius:6px;color:#00d4ff;font-family:inherit;font-size:11px;cursor:pointer;transition:all .2s}
+.cbtn:hover{background:rgba(0,212,255,.2)}
+.sgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px}
+.sc{background:#0d1318;border:1px solid #1e2d38;border-radius:12px;padding:20px;position:relative;overflow:hidden}
+.sc::after{content:'';position:absolute;top:0;left:0;right:0;height:2px;border-radius:2px 2px 0 0}
+.sc.blue::after{background:#00d4ff}.sc.green::after{background:#00ff88}.sc.red::after{background:#ff3b5c}.sc.amber::after{background:#ffb020}
+.slabel{font-size:10px;color:#4a6070;text-transform:uppercase;letter-spacing:.1em;margin-bottom:8px}
+.sval{font-size:32px;font-weight:800;line-height:1;margin-bottom:4px}
+.sc.blue .sval{color:#00d4ff}.sc.green .sval{color:#00ff88}.sc.red .sval{color:#ff3b5c}.sc.amber .sval{color:#ffb020}
+.ssub{font-size:11px;color:#4a6070}
+.mgrid{display:grid;grid-template-columns:1fr 360px;gap:16px;margin-bottom:16px}
+.panel{background:#0d1318;border:1px solid #1e2d38;border-radius:12px;overflow:hidden}
+.ph{display:flex;align-items:center;justify-content:space-between;padding:12px 18px;border-bottom:1px solid #1e2d38}
+.pt{font-size:13px;font-weight:600;color:#fff;display:flex;align-items:center;gap:8px}
+.pt .d{width:6px;height:6px;border-radius:50%}
+.pb{font-size:10px;padding:3px 8px;border-radius:20px;border:1px solid #243544;color:#4a6070}
+.lhdr{display:grid;grid-template-columns:90px 130px 1fr 55px 60px 75px;gap:10px;padding:8px 18px;background:#121a21;border-bottom:1px solid #1e2d38;font-size:10px;color:#4a6070;text-transform:uppercase;letter-spacing:.08em}
+.lrow{display:grid;grid-template-columns:90px 130px 1fr 55px 60px 75px;gap:10px;padding:9px 18px;border-bottom:1px solid #1e2d38;align-items:center;font-size:11px;transition:background .15s}
+.lrow:hover{background:#121a21}
+.lrow.fl{background:rgba(255,59,92,.04)}
+.lrow.fl:hover{background:rgba(255,59,92,.08)}
+.mb{font-size:10px;padding:2px 6px;border-radius:4px;font-weight:700}
+.GET{background:rgba(0,212,255,.12);color:#00d4ff;border:1px solid rgba(0,212,255,.2)}
+.POST{background:rgba(0,255,136,.12);color:#00ff88;border:1px solid rgba(0,255,136,.2)}
+.s200{color:#00ff88}.s429{color:#ff3b5c}.s401{color:#ffb020}
+.fp{font-size:9px;padding:2px 7px;border-radius:20px;font-weight:700}
+.ftrue{background:rgba(255,59,92,.15);color:#ff3b5c;border:1px solid rgba(255,59,92,.3)}
+.ffalse{background:rgba(0,255,136,.08);color:#00ff88;border:1px solid rgba(0,255,136,.15)}
+.pc{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pc.sus{color:#ff3b5c}
+.evlist{max-height:320px;overflow-y:auto}
+.evitem{padding:11px 18px;border-bottom:1px solid #1e2d38;display:flex;align-items:flex-start;gap:10px}
+.evicon{width:28px;height:28px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
+.evicon.block{background:rgba(255,59,92,.15)}.evicon.limit{background:rgba(255,176,32,.15)}.evicon.inject{background:rgba(167,139,250,.15)}
+.evbody{flex:1;min-width:0}
+.evid{font-size:10px;color:#c8d8e8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:2px}
+.evreason{font-size:10px;color:#4a6070}
+.evcnt{font-size:18px;font-weight:800;color:#ff3b5c;flex-shrink:0}
+.bgrid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.ca{padding:18px;height:160px}
+.uf{padding:18px;display:flex;flex-direction:column;gap:10px}
+.irow{display:flex;gap:8px}
+.uin{flex:1;background:#121a21;border:1px solid #243544;border-radius:6px;padding:8px 12px;color:#c8d8e8;font-family:inherit;font-size:12px;outline:none}
+.uin:focus{border-color:#00d4ff}
+.uin::placeholder{color:#4a6070}
+.ubtn{padding:8px 16px;background:rgba(255,59,92,.1);border:1px solid rgba(255,59,92,.3);border-radius:6px;color:#ff3b5c;font-family:inherit;font-size:12px;cursor:pointer;transition:all .2s}
+.ubtn:hover{background:rgba(255,59,92,.2)}
+.ures{font-size:11px;padding:7px 10px;border-radius:6px;display:none}
+.ures.ok{background:rgba(0,255,136,.08);color:#00ff88;border:1px solid rgba(0,255,136,.2);display:block}
+.ures.err{background:rgba(255,59,92,.08);color:#ff3b5c;border:1px solid rgba(255,59,92,.2);display:block}
+.blist{max-height:160px;overflow-y:auto}
+.bitem{display:flex;align-items:center;justify-content:space-between;padding:7px 18px;border-bottom:1px solid #1e2d38;font-size:11px}
+.bid{color:#ff3b5c;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:180px}
+.breason{color:#4a6070;font-size:10px}
+.empty{padding:28px 18px;text-align:center;color:#4a6070;font-size:12px}
+.flabel{font-size:10px;color:#4a6070}
+::-webkit-scrollbar{width:4px}::-webkit-scrollbar-thumb{background:#243544;border-radius:2px}
+</style></head>
+<body><div class="wrap">
+<header>
+  <div>
+    <h1>🛡 API <span>Shield</span> Monitor</h1>
+    <div class="sub">Abuse Detection & Prevention — Live Dashboard</div>
+  </div>
+  <div class="hright">
+    <div class="badge"><span class="sdot" id="sdot"></span><span id="stxt">Connecting...</span></div>
+    <select style="background:#121a21;border:1px solid #243544;border-radius:6px;padding:5px 8px;color:#4a6070;font-family:inherit;font-size:10px;outline:none;cursor:pointer" id="isel" onchange="setAuto()">
+      <option value="5000">Auto 5s</option><option value="10000">Auto 10s</option><option value="30000">Auto 30s</option>
+    </select>
+    <button class="rbtn" onclick="fetchAll()">↻ Refresh</button>
+  </div>
+</header>
+<div class="apibar">
+  <label>API BASE URL</label>
+  <input class="apiin" id="apiBase" value="http://localhost:8000"/>
+  <button class="cbtn" onclick="fetchAll()">Connect</button>
+</div>
+<div class="sgrid">
+  <div class="sc blue"><div class="slabel">Total Requests</div><div class="sval" id="stTotal">—</div><div class="ssub">in stream</div></div>
+  <div class="sc green"><div class="slabel">Clean</div><div class="sval" id="stClean">—</div><div class="ssub">not flagged</div></div>
+  <div class="sc red"><div class="slabel">Flagged</div><div class="sval" id="stFlag">—</div><div class="ssub">abuse detected</div></div>
+  <div class="sc amber"><div class="slabel">Abuse Events</div><div class="sval" id="stEv">—</div><div class="ssub">violations</div></div>
+</div>
+<div class="mgrid">
+  <div class="panel">
+    <div class="ph"><div class="pt"><div class="d" style="background:#00d4ff"></div>Live Request Log</div><span class="pb" id="lcnt">0 entries</span></div>
+    <div class="lhdr"><span>IP</span><span>API KEY</span><span>PATH</span><span>STATUS</span><span>TIME</span><span>FLAG</span></div>
+    <div id="logBody" style="max-height:380px;overflow-y:auto"><div class="empty">Waiting for data...</div></div>
+  </div>
+  <div class="panel">
+    <div class="ph"><div class="pt"><div class="d" style="background:#ff3b5c"></div>Abuse Events</div><span class="pb" id="ecnt">0</span></div>
+    <div class="evlist" id="evList"><div class="empty">No abuse events</div></div>
+  </div>
+</div>
+<div class="bgrid">
+  <div class="panel">
+    <div class="ph"><div class="pt"><div class="d" style="background:#00ff88"></div>Request Rate</div></div>
+    <div class="ca"><canvas id="chart"></canvas></div>
+  </div>
+  <div class="panel">
+    <div class="ph"><div class="pt"><div class="d" style="background:#ffb020"></div>Unblock Identifier</div></div>
+    <div class="uf">
+      <div class="flabel">Enter IP or API key to unblock:</div>
+      <div class="irow">
+        <input class="uin" id="uid" placeholder="127.0.0.1 or ak_..."/>
+        <button class="ubtn" onclick="doUnblock()">Unblock</button>
+      </div>
+      <div class="ures" id="ures"></div>
+      <div class="flabel">Recently blocked:</div>
+      <div class="blist" id="blist"><div class="empty">None</div></div>
+    </div>
+  </div>
+</div>
+</div>
+<script>
+const API=()=>document.getElementById('apiBase').value.replace(/\/$/,'');
+let chart,rh=[],prev=0,timer=null;
+function initChart(){
+  const ctx=document.getElementById('chart').getContext('2d');
+  chart=new Chart(ctx,{type:'line',data:{labels:Array(10).fill(''),datasets:[
+    {label:'Requests',data:Array(10).fill(0),borderColor:'#00d4ff',backgroundColor:'rgba(0,212,255,.06)',borderWidth:1.5,fill:true,tension:.4,pointRadius:3,pointBackgroundColor:'#00d4ff'},
+    {label:'Flagged',data:Array(10).fill(0),borderColor:'#ff3b5c',backgroundColor:'rgba(255,59,92,.06)',borderWidth:1.5,fill:true,tension:.4,pointRadius:3,pointBackgroundColor:'#ff3b5c'}
+  ]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:400},plugins:{legend:{labels:{color:'#4a6070',font:{family:'monospace',size:10},boxWidth:10}}},scales:{x:{display:false},y:{beginAtZero:true,grid:{color:'rgba(30,45,56,.8)'},ticks:{color:'#4a6070',font:{family:'monospace',size:10},maxTicksLimit:4}}}}});
+}
+function updChart(total,flagged){
+  const n=Math.max(0,total-prev);prev=total;
+  rh.push({r:n,f:flagged});if(rh.length>10)rh.shift();
+  chart.data.datasets[0].data=rh.map(x=>x.r);
+  chart.data.datasets[1].data=rh.map(x=>x.f);
+  chart.update();
+}
+async function fetchAll(){
+  try{
+    const [ld,ed]=await Promise.all([
+      fetch(`${API()}/admin/logs?count=1000`).then(r=>r.json()),
+      fetch(`${API()}/admin/abuse-events?count=100`).then(r=>r.json())
+    ]);
+    renderLogs(ld);renderEvents(ed);
+    document.getElementById('sdot').className='sdot';
+    document.getElementById('stxt').textContent='Connected · '+new Date().toLocaleTimeString();
+  }catch(e){
+    document.getElementById('sdot').className='sdot off';
+    document.getElementById('stxt').textContent='Disconnected';
+    document.getElementById('logBody').innerHTML='<div class="empty">Cannot reach API — is server running on port 8000?</div>';
+  }
+}
+function renderLogs(d){
+  const logs=d.logs||[];
+  const flagged=logs.filter(l=>l.flagged==='True').length;
+  document.getElementById('stTotal').textContent=logs.length;
+  document.getElementById('stClean').textContent=logs.length-flagged;
+  document.getElementById('stFlag').textContent=flagged;
+  document.getElementById('lcnt').textContent=logs.length+' entries';
+  updChart(logs.length,flagged);
+  if(!logs.length){document.getElementById('logBody').innerHTML='<div class="empty">No requests yet</div>';return;}
+  document.getElementById('logBody').innerHTML=logs.map(l=>{
+    const fl=l.flagged==='True';
+    const ks=l.key==='anonymous'?'<span style="color:#4a6070">anon</span>':`<span title="${l.key}">${l.key.substring(0,12)}…</span>`;
+    const sc=l.status==='200'?'s200':l.status==='429'?'s429':'s401';
+    return `<div class="lrow ${fl?'fl':''}">
+      <span style="color:#4a6070">${l.ip}</span>
+      <span>${ks}</span>
+      <span class="pc ${fl?'sus':''}" title="${l.path}${l.reason?' — '+l.reason:''}">${l.path}</span>
+      <span class="${sc}">${l.status}</span>
+      <span style="color:#4a6070">${parseFloat(l.ms).toFixed(3)}s</span>
+      ${fl?'<span class="fp ftrue">⚠ FLAGGED</span>':'<span class="fp ffalse">✓ OK</span>'}
+    </div>`;
+  }).join('');
+}
+function renderEvents(d){
+  const ev=d.events||[];
+  document.getElementById('stEv').textContent=ev.length;
+  document.getElementById('ecnt').textContent=ev.length;
+  if(!ev.length){document.getElementById('evList').innerHTML='<div class="empty">No abuse events</div>';document.getElementById('blist').innerHTML='<div class="empty">None</div>';return;}
+  const icons={'minute_limit':{i:'⏱',c:'limit'},'hour_limit':{i:'🕐',c:'limit'}};
+  document.getElementById('evList').innerHTML=ev.map(e=>{
+    const {i,c}=icons[e.reason]||{i:'🚨',c:'block'};
+    return `<div class="evitem"><div class="evicon ${c}">${i}</div><div class="evbody"><div class="evid" title="${e.identifier}">${e.identifier.substring(0,22)}${e.identifier.length>22?'…':''}</div><div class="evreason">${e.reason}</div></div><div class="evcnt">${e.count}</div></div>`;
+  }).join('');
+  document.getElementById('blist').innerHTML=ev.map(e=>`<div class="bitem"><span class="bid" title="${e.identifier}">${e.identifier.substring(0,22)}${e.identifier.length>22?'…':''}</span><span class="breason">${e.reason}</span></div>`).join('');
+}
+async function doUnblock(){
+  const id=document.getElementById('uid').value.trim();
+  const r=document.getElementById('ures');
+  if(!id)return;
+  try{
+    const res=await fetch(`${API()}/admin/unblock/${encodeURIComponent(id)}`,{method:'DELETE'});
+    const data=await res.json();
+    r.className='ures ok';r.textContent='✓ '+(data.message||'Unblocked');
+  }catch(e){r.className='ures err';r.textContent='✗ Could not reach server';}
+  setTimeout(()=>{r.className='ures';},4000);
+  fetchAll();
+}
+function setAuto(){
+  const ms=parseInt(document.getElementById('isel').value);
+  if(timer)clearInterval(timer);
+  timer=setInterval(fetchAll,ms);
+}
+window.onload=()=>{initChart();fetchAll();timer=setInterval(fetchAll,5000);};
+</script>
+</body></html>
