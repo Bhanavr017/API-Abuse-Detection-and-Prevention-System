@@ -46,6 +46,19 @@ class AbuseDetectionMiddleware(BaseHTTPMiddleware):
 
         # 1. Check if blocked
         if await redis.get(f"blocked:{identifier}"):
+            await redis.xadd(
+                "req:logs",
+                {
+                    "ip": client_ip,
+                    "key": api_key,
+                    "path": request.url.path,
+                    "method": request.method,
+                    "status": "429",
+                    "ms": "0",
+                    "flagged": "True",
+                    "reason": "abuse detected"
+                }
+            )
             return JSONResponse({"error": "blocked", "reason": "abuse detected"},
                                 status_code=429)
 
@@ -54,8 +67,25 @@ class AbuseDetectionMiddleware(BaseHTTPMiddleware):
         allowed, info = await limiter.is_allowed(identifier)
         if not allowed:
             await self._record_violation(redis, identifier, info["reason"])
-            return JSONResponse({"error": "rate_limit_exceeded", "detail": info},
-                                status_code=429)
+
+            await redis.xadd(
+                "req:logs",
+                {
+                    "ip": client_ip,
+                    "key": api_key,
+                    "path": request.url.path,
+                    "method": request.method,
+                    "status": "429",
+                    "ms": "0",
+                    "flagged": "True",
+                    "reason": info["reason"]
+                }
+            )
+
+            return JSONResponse(
+                {"error": "rate_limit_exceeded", "detail": info},
+                status_code=429
+            )
 
         # 3. Inspect full raw URL
         full_url = str(request.url).lower()
