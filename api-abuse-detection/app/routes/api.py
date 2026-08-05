@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Header, HTTPException, Request
+from fastapi import APIRouter, Header, HTTPException, Request, Depends
 from sqlalchemy import select
 from app.models.database import AsyncSessionLocal, APIKey
 
@@ -13,10 +13,25 @@ async def verify_api_key(x_api_key: str = Header(...)):
         return key
 
 @router.get("/data")
-async def get_data(request: Request):
+async def get_data(
+    request: Request,
+    api_key=Depends(verify_api_key)
+):
     """Protected endpoint — requires valid X-API-Key header"""
-    return {"message": "Access granted", "data": [1, 2, 3, 4, 5]}
+    return {
+        "message": "Access granted",
+        "owner": api_key.owner,
+        "data": [1, 2, 3, 4, 5]
+    }
 
 @router.post("/submit")
-async def submit_data(payload: dict, request: Request):
-    return {"received": payload, "status": "processed"}
+async def submit_data(
+    payload: dict,
+    request: Request,
+    api_key=Depends(verify_api_key)
+):
+    return {
+        "owner": api_key.owner,
+        "received": payload,
+        "status": "processed"
+    }
